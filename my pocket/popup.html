@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>MediaFlow Video Downloader</title>
+  <style>
+    :root {
+      --bg: #0f172a; 
+      --surface: #1e293b; 
+      --accent: #3b82f6;
+      --text: #f1f5f9; 
+      --text-muted: #94a3b8; 
+      --success: #10b981;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      width: 800px; 
+      height: 600px; 
+      margin: 0;
+      background: var(--bg); 
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+      display: flex; 
+      flex-direction: column; 
+      overflow: hidden;
+    }
+
+    /* --- ШАПКА --- */
+    .header { 
+      padding: 16px 20px; 
+      background: var(--bg); 
+      border-bottom: 1px solid #334155; 
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+      flex-shrink: 0; 
+    }
+    .title-group { display: flex; flex-direction: column; }
+    .title { font-weight: 800; font-size: 18px; color: var(--text); }
+    .subtitle { font-size: 11px; color: var(--text-muted); }
+    
+    .count-badge { 
+      font-size: 13px; 
+      font-weight: 700;
+      background: var(--surface); 
+      padding: 6px 14px; 
+      border-radius: 20px; 
+      border: 1px solid #334155; 
+      color: var(--accent);
+    }
+
+    /* --- КОНТЕЙНЕР СЕТКИ --- */
+    #grid {
+      flex: 1; 
+      overflow-y: auto; 
+      padding: 16px;
+      display: grid;
+      /* Жестко 5 колонок */
+      grid-template-columns: repeat(5, 1fr);
+      /* Фиксированная высота ряда для предотвращения наложений */
+      grid-auto-rows: 150px; 
+      gap: 12px; 
+      align-content: start;
+    }
+
+    /* --- КАРТОЧКА ВИДЕО --- */
+    .card {
+      position: relative; 
+      width: 100%; 
+      height: 100%;
+      background: #000; 
+      border-radius: 10px; 
+      overflow: hidden;
+      cursor: pointer; 
+      border: 3px solid transparent; 
+      display: flex; 
+      flex-direction: column;
+      transition: transform 0.1s ease;
+    }
+    
+    .card:hover { transform: scale(1.02); z-index: 5; border-color: #475569; }
+
+    /* Визуализация выбора */
+    .card.selected { border-color: var(--success) !important; }
+    .card.selected::before {
+      content: '✓'; 
+      position: absolute; 
+      top: 8px; 
+      right: 8px;
+      background: var(--success); 
+      color: white; 
+      width: 24px; 
+      height: 24px;
+      border-radius: 50%; 
+      display: flex; 
+      align-items: center; 
+      justify-content: center;
+      font-size: 14px; 
+      font-weight: bold; 
+      z-index: 20; 
+      box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+    }
+
+    .card-content { width: 100%; height: 100%; position: relative; }
+    
+    .card img, .video-fallback { 
+      width: 100%; 
+      height: 100%; 
+      object-fit: cover; 
+      display: block; 
+    }
+
+    /* Заглушка, если нет превью */
+    .video-fallback { 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+      background: #1e293b; 
+      color: #64748b; 
+      font-size: 10px; 
+      font-weight: bold; 
+      text-transform: uppercase;
+    }
+
+    /* Инфо-панель на карточке */
+    .card-info-bar {
+      position: absolute; 
+      bottom: 0; 
+      left: 0; 
+      right: 0;
+      padding: 6px; 
+      background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+      z-index: 10;
+    }
+    
+    .tag { 
+      font-size: 9px; 
+      font-weight: 700; 
+      padding: 2px 5px; 
+      border-radius: 4px; 
+      text-transform: uppercase; 
+    }
+    .tag.ext { background: var(--accent); color: white; }
+    .tag.size { color: #fff; text-shadow: 1px 1px 2px #000; }
+
+    /* Состояние "Пусто" */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+      font-size: 14px;
+      background: var(--surface);
+      border-radius: 12px;
+      border: 2px dashed #334155;
+      margin-top: 20px;
+    }
+
+    /* --- ПОДВАЛ --- */
+    .footer { 
+      padding: 16px 20px; 
+      background: var(--bg); 
+      border-top: 1px solid #334155; 
+      display: flex; 
+      gap: 12px; 
+      flex-shrink: 0; 
+    }
+    
+    button { 
+      flex: 1; 
+      padding: 14px; 
+      border: none; 
+      border-radius: 10px; 
+      font-weight: 700; 
+      font-size: 13px;
+      cursor: pointer; 
+      text-transform: uppercase; 
+      transition: background 0.2s;
+    }
+    
+    .btn-secondary { background: var(--surface); color: var(--text); }
+    .btn-secondary:hover { background: #2d3a4f; }
+    
+    .btn-primary { background: var(--success); color: white; }
+    .btn-primary:hover { background: #059669; }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Скроллбар */
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-group">
+      <div class="title">MediaFlow Video</div>
+      <div class="subtitle">Сетевой перехватчик v3.7 (Только Видео)</div>
+    </div>
+    <div class="count-badge">
+      Найдено: <span id="totalCount">0</span>
+    </div>
+  </div>
+
+  <div id="grid">
+    </div>
+
+  <div class="footer">
+    <button class="btn-secondary" id="selectAll">Выбрать всё</button>
+    <button class="btn-primary" id="download" disabled>СКАЧАТЬ ВИДЕО</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
